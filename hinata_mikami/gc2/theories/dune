@@ -1,0 +1,6 @@
+(rocq.theory
+ (flags -w -notation-overridden -w -redundant-canonical-projection)
+ (package hinata-mikami-extra-proofs)
+ (name hinata_mikami.gc2.theories)
+ (generate_project_file)
+ (theories stdpp iris radium refinedrust hinata_mikami.extra_proofs.gc))
