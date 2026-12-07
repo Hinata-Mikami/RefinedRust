@@ -84,7 +84,8 @@ impl Node {
     }
 }
 
-#[rr::refined_by("(vals, locs, nexts, marks)" : "(list Z * list loc * list (loc * loc) * list bool)")]
+#[rr::refined_by("(vals, locs, nexts, marks)" 
+    : "(list Z * list loc * list (loc * loc) * list bool)")]
 #[rr::depends_on(Node)]
 #[rr::inv("Hlen_locs" : "length locs = length vals")]
 #[rr::inv("Hlen_nexts" : "length nexts = length vals")]
@@ -225,11 +226,13 @@ impl Heap {
         if root.is_null() {
             return;
         }
+        // discover:処理ノードrootをマークし，呼び出し時のマークとnext2つを返す
         let (old, next_left, next_right) = unsafe { Self::discover(root) };
         if old {
-            return;
+            return; // 呼び出し時点でmarked：来訪済みなので終了
         }
         // Marking before following either edge breaks cycles, including self-edges.
+        // 再帰
         unsafe {
             Self::mark_from(next_left);
             Self::mark_from(next_right);
