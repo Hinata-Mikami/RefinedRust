@@ -33,17 +33,27 @@ Proof. unfold marked2. apply _. Defined.
 Definition marks_closed2 locs nexts marks : Prop :=
   ∀ from to, marked2 locs marks from → edge2 locs nexts from to → marked2 locs marks to.
 
+(*
+  mark_from2 locs nexts node before after
+    node からマーク処理を行うと，マークリスト before が after になる
+*)
 Inductive mark_from2 (locs : list loc) (nexts : list (loc * loc)) :
     loc → list bool → list bool → Prop :=
+(* node が null *)
 | mark_from2_null marks : mark_from2 locs nexts NULL_loc marks marks
+(* 既に来訪済み *)
 | mark_from2_seen node i marks :
     locs !! i = Some node → marks !! i = Some true →
     mark_from2 locs nexts node marks marks
+(* 初来訪 *)
 | mark_from2_visit node i left right before middle after :
     locs !! i = Some node → before !! i = Some false →
     nexts !! i = Some (left, right) →
+    (* left 実行後 before が middle になり*)
     mark_from2 locs nexts left (<[i := true]> before) middle →
+    (* right 実行後 middle が after になれば *)
     mark_from2 locs nexts right middle after →
+    (* 処理全体で before が after に *)
     mark_from2 locs nexts node before after.
 
 Lemma marked2_lookup locs marks i node :
