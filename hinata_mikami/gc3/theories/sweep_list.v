@@ -2,7 +2,7 @@ From radium Require Import lang notation.
 From refinedrust Require Import typing.
 From hinata_mikami.extra_proofs.gc Require Import gc_defs heap_lemmas sweep_contract.
 From hinata_mikami.gc3.theories Require Import graph.
-From hinata_mikami.gc3.theories Require Import heap root_counts edges.
+From hinata_mikami.gc3.theories Require Import allocations root_counts edges.
 
 Definition retained {A} (xs : list A) (marks : list bool) : list A :=
   reverse (keep_marked xs marks).

@@ -1,16 +1,16 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Heap_try_add_root.
+From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Collector_try_add_root.
 
 Set Default Proof Using "Type".
 
 Section proof.
 Context `{RRGS : !refinedrustGS Σ}.
 
-Lemma Heap_try_add_root_proof (π : thread_id) :
-  Heap_try_add_root_lemma π.
+Lemma Collector_try_add_root_proof (π : thread_id) :
+  Collector_try_add_root_lemma π.
 Proof.
-  Heap_try_add_root_prelude.
+  Collector_try_add_root_prelude.
 
   1: rep <-! <3000 liRStep.
   rep liRStep; liShow.

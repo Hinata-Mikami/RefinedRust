@@ -1,16 +1,16 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_template_Heap_discover.
+From refinedrust.examples.gc3.generated Require Import generated_template_Collector_discover.
 
 Set Default Proof Using "Type".
 
 Section proof.
 Context `{RRGS : !refinedrustGS Σ}.
 
-Lemma Heap_discover_proof (π : thread_id) :
-  Heap_discover_lemma π.
+Lemma Collector_discover_proof (π : thread_id) :
+  Collector_discover_lemma π.
 Proof.
-  Heap_discover_prelude.
+  Collector_discover_prelude.
   repeat lazymatch goal with
   | |- environments.envs_entails _ (typed_stmt _ _ _ _ _ _ _ _) => fail
   | _ => liRStep

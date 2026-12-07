@@ -27,7 +27,7 @@ Proof.
   - apply lookup_ge_None in Hl. lia.
 Qed.
 
-Section heap.
+Section allocations.
 Context `{RRGS : !refinedrustGS Σ}.
 
 Definition owned_node3 (π : thread_id) (node_sls edge_sls : struct_layout_spec)
@@ -183,4 +183,4 @@ Proof.
   change (0 < sum_list (ly_size <$> (sl_members sl).*2))%nat. lia.
 Qed.
 
-End heap.
+End allocations.

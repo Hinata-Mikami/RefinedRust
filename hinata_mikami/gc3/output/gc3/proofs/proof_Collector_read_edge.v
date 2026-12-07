@@ -1,16 +1,16 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Heap_read_edge.
+From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Collector_read_edge.
 
 Set Default Proof Using "Type".
 
 Section proof.
 Context `{RRGS : !refinedrustGS Σ}.
 
-Lemma Heap_read_edge_proof (π : thread_id) :
-  Heap_read_edge_lemma π.
+Lemma Collector_read_edge_proof (π : thread_id) :
+  Collector_read_edge_lemma π.
 Proof.
-  Heap_read_edge_prelude.
+  Collector_read_edge_prelude.
   repeat lazymatch goal with
   | |- environments.envs_entails _ (typed_stmt _ _ _ _ _ _ _ _) => fail
   | _ => liRStep

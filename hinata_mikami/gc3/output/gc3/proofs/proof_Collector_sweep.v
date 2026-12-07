@@ -1,16 +1,16 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_template_Heap_sweep.
+From refinedrust.examples.gc3.generated Require Import generated_template_Collector_sweep.
 
 Set Default Proof Using "Type".
 
 Section proof.
 Context `{RRGS : !refinedrustGS Σ}.
 
-Lemma Heap_sweep_proof (π : thread_id) :
-  Heap_sweep_lemma π.
+Lemma Collector_sweep_proof (π : thread_id) :
+  Collector_sweep_lemma π.
 Proof.
-  Heap_sweep_prelude.
+  Collector_sweep_prelude.
   1: rep <-! <3000 liRStep.
   rep liRStep.
   liInst Hevar_i 0%nat.

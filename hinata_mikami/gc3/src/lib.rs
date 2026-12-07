@@ -1,8 +1,8 @@
-//! A mark-and-sweep collector for a heap with arbitrary outgoing edges.
+//! A mark-and-sweep collector for nodes with any number of outgoing edges.
 //!
-//! Register external roots with [Heap::try_add_root] and release them with
-//! [Heap::try_remove_root]. Call [Heap::collect] after releasing all roots to
-//! reclaim all node allocations before dropping a heap.
+//! Register external roots with [Collector::try_add_root] and release them with
+//! [Collector::try_remove_root]. Call [Collector::collect] after releasing all roots to
+//! reclaim all node allocations before dropping the collector.
 #![feature(register_tool, custom_inner_attributes, stmt_expr_attributes)]
 #![register_tool(rr)]
 #![rr::include("stdlib")]
@@ -17,7 +17,7 @@
 #![rr::import("hinata_mikami.gc3.theories", "graph")]
 #![rr::import("hinata_mikami.gc3.theories", "edges")]
 #![rr::import("hinata_mikami.gc3.theories", "roots")]
-#![rr::import("hinata_mikami.gc3.theories", "heap")]
+#![rr::import("hinata_mikami.gc3.theories", "allocations")]
 #![rr::import("hinata_mikami.gc3.theories", "root_counts")]
 #![rr::import("hinata_mikami.gc3.theories", "sweep_list")]
 
@@ -28,7 +28,7 @@ pub struct Node {
     edges: *mut Edge,
     marked: bool,
     root_count: usize,
-    // Links allocations in the heap's registry.
+    // Links allocations in the collector's allocation list.
     alloc_next: *mut Node,
 }
 
@@ -129,6 +129,7 @@ unsafe fn drop_edges(mut cursor: *mut Edge) {
     }
 }
 
+/// Manages node allocations and collects those unreachable from registered roots.
 #[rr::refined_by("(vals, locs, nexts, marks)"
     : "(list (Z * Z) * list loc * list (list edge_entry) * list bool)")]
 #[rr::depends_on(Node, Edge)]
@@ -139,7 +140,7 @@ unsafe fn drop_edges(mut cursor: *mut Edge) {
 #[rr::inv(#iris "owned_nodes3 π Node_sls Edge_sls vals locs nexts marks")]
 #[rr::inv("Hnodup_locs" : "NoDup locs")]
 #[rr::inv("Hnot_null" : "Forall (λ l, l.(loc_a) ≠ 0) locs")]
-pub struct Heap {
+pub struct Collector {
     #[rr::field("#(allocation_head locs)")]
     head: *mut Node,
 }
@@ -166,10 +167,10 @@ fn make_node(v: i32, link: *mut Node) -> *mut Node {
     Box::into_raw(node)
 }
 
-impl Heap {
+impl Collector {
     #[rr::returns("([], [], [], [])")]
     pub fn new() -> Self {
-        Heap {
+        Collector {
             head: ptr::null_mut(),
         }
     }
@@ -195,18 +196,18 @@ impl Heap {
     ///
     /// # Safety
     ///
-    /// All non-null pointers must be live and issued by this heap. The source must be non-null.
+    /// All non-null pointers must be live and issued by this collector. The source must be non-null.
     #[rr::raw_mut_self]
-    #[rr::params("heap" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
+    #[rr::params("collector" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
                  "nexts" : "list (list edge_entry)", "marks" : "list bool",
                  "i" : "nat", "node" : "loc", "old" : "list edge_entry", "target" : "loc")]
-    #[rr::args("heap" @ "alias_ref_t", "node", "target")]
-    #[rr::requires(#type "heap" : "(vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::args("collector" @ "alias_ref_t", "node", "target")]
+    #[rr::requires(#type "collector" : "(vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::requires("Hsource" : "locs !! i = Some node")]
     #[rr::requires("Hedges" : "nexts !! i = Some old")]
     #[rr::requires("Htarget" : "valid_target locs target")]
     #[rr::exists("cell" : "loc")]
-    #[rr::ensures(#type "heap" : "(vals, locs, <[i := (cell, target) :: old]> nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::ensures(#type "collector" : "(vals, locs, <[i := (cell, target) :: old]> nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::returns("()")]
     pub unsafe fn add_next(&mut self, node: *mut Node, target: *mut Node) {
         unsafe { (*node).edges = make_edge(target, (*node).edges) };
@@ -216,16 +217,16 @@ impl Heap {
     ///
     /// # Safety
     ///
-    /// All non-null pointers must be live and issued by this heap. The source must be non-null.
+    /// All non-null pointers must be live and issued by this collector. The source must be non-null.
     #[rr::raw_mut_self]
-    #[rr::params("heap" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
+    #[rr::params("collector" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
                  "nexts" : "list (list edge_entry)", "marks" : "list bool",
                  "i" : "nat", "node" : "loc", "old" : "list edge_entry")]
-    #[rr::args("heap" @ "alias_ref_t", "node")]
-    #[rr::requires(#type "heap" : "(vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::args("collector" @ "alias_ref_t", "node")]
+    #[rr::requires(#type "collector" : "(vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::requires("Hsource" : "locs !! i = Some node")]
     #[rr::requires("Hedges" : "nexts !! i = Some old")]
-    #[rr::ensures(#type "heap" : "(vals, locs, <[i := []]> nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::ensures(#type "collector" : "(vals, locs, <[i := []]> nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::ensures(#iris "dead_edges old")]
     #[rr::returns("()")]
     pub unsafe fn clear_nexts(&mut self, node: *mut Node) {
@@ -240,19 +241,19 @@ impl Heap {
     ///
     /// # Safety
     ///
-    /// All non-null pointers must be live and issued by this heap. The source must be non-null.
+    /// All non-null pointers must be live and issued by this collector. The source must be non-null.
     #[rr::raw_mut_self]
-    #[rr::params("heap" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
+    #[rr::params("collector" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
                  "nexts" : "list (list edge_entry)", "marks" : "list bool",
                  "i" : "nat", "node" : "loc", "old" : "list edge_entry", "left_target" : "loc", "right_target" : "loc")]
-    #[rr::args("heap" @ "alias_ref_t", "node", "left_target", "right_target")]
-    #[rr::requires(#type "heap" : "(vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::args("collector" @ "alias_ref_t", "node", "left_target", "right_target")]
+    #[rr::requires(#type "collector" : "(vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::requires("Hsource" : "locs !! i = Some node")]
     #[rr::requires("Hedges" : "nexts !! i = Some old")]
     #[rr::requires("Hleft" : "valid_target locs left_target")]
     #[rr::requires("Hright" : "valid_target locs right_target")]
     #[rr::exists("first" : "loc", "second" : "loc")]
-    #[rr::ensures(#type "heap" : "(vals, locs, <[i := [(first, left_target); (second, right_target)]]> nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::ensures(#type "collector" : "(vals, locs, <[i := [(first, left_target); (second, right_target)]]> nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::ensures(#iris "dead_edges old")]
     #[rr::returns("()")]
     pub unsafe fn set_nexts(
@@ -272,17 +273,17 @@ impl Heap {
     ///
     /// # Safety
     ///
-    /// The pointer must be live and issued by this heap.
+    /// The pointer must be live and issued by this collector.
     #[rr::raw_mut_self]
-    #[rr::params("heap" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
+    #[rr::params("collector" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
                  "nexts" : "list (list edge_entry)", "marks" : "list bool",
                  "i" : "nat", "node" : "loc", "payload" : "(Z * Z)")]
-    #[rr::args("heap" @ "alias_ref_t", "node")]
-    #[rr::requires(#type "heap" : "(vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::args("collector" @ "alias_ref_t", "node")]
+    #[rr::requires(#type "collector" : "(vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::requires("Hsource" : "locs !! i = Some node")]
     #[rr::requires("Hpayload" : "vals !! i = Some payload")]
-    #[rr::ensures(#type "heap" :
-        "(<[i := change_root_payload true payload]> vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::ensures(#type "collector" :
+        "(<[i := change_root_payload true payload]> vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::returns("can_change_root true payload.2")]
     pub unsafe fn try_add_root(&mut self, node: *mut Node) -> bool {
         unsafe { self.change_root(node, true) }
@@ -292,32 +293,32 @@ impl Heap {
     ///
     /// # Safety
     ///
-    /// The pointer must be live and issued by this heap.
+    /// The pointer must be live and issued by this collector.
     #[rr::raw_mut_self]
-    #[rr::params("heap" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
+    #[rr::params("collector" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
                  "nexts" : "list (list edge_entry)", "marks" : "list bool",
                  "i" : "nat", "node" : "loc", "payload" : "(Z * Z)")]
-    #[rr::args("heap" @ "alias_ref_t", "node")]
-    #[rr::requires(#type "heap" : "(vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::args("collector" @ "alias_ref_t", "node")]
+    #[rr::requires(#type "collector" : "(vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::requires("Hsource" : "locs !! i = Some node")]
     #[rr::requires("Hpayload" : "vals !! i = Some payload")]
-    #[rr::ensures(#type "heap" :
-        "(<[i := change_root_payload false payload]> vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::ensures(#type "collector" :
+        "(<[i := change_root_payload false payload]> vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::returns("can_change_root false payload.2")]
     pub unsafe fn try_remove_root(&mut self, node: *mut Node) -> bool {
         unsafe { self.change_root(node, false) }
     }
 
     #[rr::raw_mut_self]
-    #[rr::params("heap" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
+    #[rr::params("collector" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
                  "nexts" : "list (list edge_entry)", "marks" : "list bool", "i" : "nat", "node" : "loc",
                  "payload" : "(Z * Z)", "add" : "bool")]
-    #[rr::args("heap" @ "alias_ref_t", "node", "add")]
-    #[rr::requires(#type "heap" : "(vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::args("collector" @ "alias_ref_t", "node", "add")]
+    #[rr::requires(#type "collector" : "(vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::requires("Hsource" : "locs !! i = Some node")]
     #[rr::requires("Hpayload" : "vals !! i = Some payload")]
-    #[rr::ensures(#type "heap" :
-        "(<[i := change_root_payload add payload]> vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::ensures(#type "collector" :
+        "(<[i := change_root_payload add payload]> vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::returns("can_change_root add payload.2")]
     unsafe fn change_root(&mut self, node: *mut Node, add: bool) -> bool {
         let count = unsafe { (*node).root_count };
@@ -521,16 +522,16 @@ impl Heap {
     ///
     /// Pointers to reclaimed nodes must no longer be used.
     #[rr::raw_mut_self]
-    #[rr::params("heap" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
+    #[rr::params("collector" : "loc", "vals" : "list (Z * Z)", "locs" : "list loc",
                  "nexts" : "list (list edge_entry)", "marks" : "list bool")]
-    #[rr::args("heap" @ "alias_ref_t")]
-    #[rr::requires(#type "heap" : "(vals, locs, nexts, marks)" @ "(Heap_inv_t <INST!>)")]
+    #[rr::args("collector" @ "alias_ref_t")]
+    #[rr::requires(#type "collector" : "(vals, locs, nexts, marks)" @ "(Collector_inv_t <INST!>)")]
     #[rr::requires("Hunmarked" : "all_unmarked marks")]
     #[rr::exists("marked" : "list bool")]
-    #[rr::ensures(#type "heap" : "
+    #[rr::ensures(#type "collector" : "
       let alive := retained locs marked in
       (retained vals marked, alive, retained nexts marked, replicate (length alive) false)
-    " @ "(Heap_inv_t <INST!>)")]
+    " @ "(Collector_inv_t <INST!>)")]
     #[rr::ensures("length marked = length locs")]
     #[rr::ensures("forall l, reachable_counted locs nexts vals l <-> l ∈ retained locs marked")]
     #[rr::ensures(
@@ -554,8 +555,8 @@ impl Heap {
 mod tests {
     use super::*;
 
-    fn assert_allocations(heap: &Heap, expected: &[*mut Node]) {
-        let mut cursor = heap.head;
+    fn assert_allocations(collector: &Collector, expected: &[*mut Node]) {
+        let mut cursor = collector.head;
         for &node in expected {
             assert_eq!(cursor, node);
             assert!(!cursor.is_null());
@@ -569,38 +570,38 @@ mod tests {
 
     #[test]
     fn rejects_counter_boundaries_without_changing_the_count() {
-        let mut heap = Heap::new();
-        let node = heap.alloc(7);
+        let mut collector = Collector::new();
+        let node = collector.alloc(7);
         unsafe {
-            assert!(!heap.try_remove_root(node));
+            assert!(!collector.try_remove_root(node));
             assert_eq!((*node).root_count, 0);
             // Seed the maximum to exercise an otherwise impractically long sequence.
             (*node).root_count = usize::MAX;
-            assert!(!heap.try_add_root(node));
+            assert!(!collector.try_add_root(node));
             assert_eq!((*node).root_count, usize::MAX);
-            assert!(heap.try_remove_root(node));
+            assert!(collector.try_remove_root(node));
             assert_eq!((*node).root_count, usize::MAX - 1);
             (*node).root_count = 0;
-            heap.collect();
+            collector.collect();
         }
     }
 
     #[test]
     fn collects_the_union_of_reachable_nodes_from_multiple_roots() {
-        let mut heap = Heap::new();
+        let mut collector = Collector::new();
         let n = ptr::null_mut();
-        let unreachable = heap.alloc(-1);
-        let root = heap.alloc(0);
-        let left = heap.alloc(1);
-        let right = heap.alloc(2);
-        let shared = heap.alloc(3);
-        let disconnected = heap.alloc(-2);
-        let second_root = heap.alloc(4);
-        let second_child = heap.alloc(5);
-        let dead_head = heap.alloc(-3);
+        let unreachable = collector.alloc(-1);
+        let root = collector.alloc(0);
+        let left = collector.alloc(1);
+        let right = collector.alloc(2);
+        let shared = collector.alloc(3);
+        let disconnected = collector.alloc(-2);
+        let second_root = collector.alloc(4);
+        let second_child = collector.alloc(5);
+        let dead_head = collector.alloc(-3);
 
         assert_allocations(
-            &heap,
+            &collector,
             &[
                 dead_head,
                 second_child,
@@ -615,26 +616,26 @@ mod tests {
         );
 
         unsafe {
-            heap.set_nexts(root, left, right);
-            heap.set_nexts(left, shared, shared);
-            heap.set_nexts(right, n, shared);
-            heap.set_nexts(shared, root, shared);
-            heap.set_nexts(unreachable, unreachable, disconnected);
-            heap.set_nexts(disconnected, unreachable, root);
-            heap.set_nexts(second_root, shared, second_child);
-            heap.set_nexts(second_child, n, second_root);
+            collector.set_nexts(root, left, right);
+            collector.set_nexts(left, shared, shared);
+            collector.set_nexts(right, n, shared);
+            collector.set_nexts(shared, root, shared);
+            collector.set_nexts(unreachable, unreachable, disconnected);
+            collector.set_nexts(disconnected, unreachable, root);
+            collector.set_nexts(second_root, shared, second_child);
+            collector.set_nexts(second_child, n, second_root);
 
-            let third = heap.alloc(6);
-            let fourth = heap.alloc(7);
-            heap.add_next(root, third);
-            heap.add_next(root, fourth);
-            heap.add_next(root, fourth);
-            assert!(heap.try_add_root(root));
-            assert!(heap.try_add_root(root));
-            assert!(heap.try_add_root(second_root));
-            heap.collect();
+            let third = collector.alloc(6);
+            let fourth = collector.alloc(7);
+            collector.add_next(root, third);
+            collector.add_next(root, fourth);
+            collector.add_next(root, fourth);
+            assert!(collector.try_add_root(root));
+            assert!(collector.try_add_root(root));
+            assert!(collector.try_add_root(second_root));
+            collector.collect();
             assert_allocations(
-                &heap,
+                &collector,
                 &[
                     root,
                     left,
@@ -651,18 +652,18 @@ mod tests {
             assert_eq!((*shared).value, 3);
 
             // Releasing one of two references still leaves the first node rooted.
-            assert!(heap.try_remove_root(root));
-            assert!(heap.try_remove_root(second_root));
-            assert!(!heap.try_remove_root(second_root));
-            heap.set_nexts(root, n, right);
-            heap.collect();
-            assert_allocations(&heap, &[shared, right, root]);
+            assert!(collector.try_remove_root(root));
+            assert!(collector.try_remove_root(second_root));
+            assert!(!collector.try_remove_root(second_root));
+            collector.set_nexts(root, n, right);
+            collector.collect();
+            assert_allocations(&collector, &[shared, right, root]);
 
-            assert!(heap.try_remove_root(root));
-            heap.collect();
-            assert_allocations(&heap, &[]);
-            heap.collect();
-            assert_allocations(&heap, &[]);
+            assert!(collector.try_remove_root(root));
+            collector.collect();
+            assert_allocations(&collector, &[]);
+            collector.collect();
+            assert_allocations(&collector, &[]);
         }
     }
 }

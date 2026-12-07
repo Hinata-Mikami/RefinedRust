@@ -1,16 +1,16 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_template_Heap_set_nexts.
+From refinedrust.examples.gc3.generated Require Import generated_template_Collector_set_nexts.
 
 Set Default Proof Using "Type".
 
 Section proof.
 Context `{RRGS : !refinedrustGS Σ}.
 
-Lemma Heap_set_nexts_proof (π : thread_id) :
-  Heap_set_nexts_lemma π.
+Lemma Collector_set_nexts_proof (π : thread_id) :
+  Collector_set_nexts_lemma π.
 Proof.
-  Heap_set_nexts_prelude.
+  Collector_set_nexts_prelude.
   1: rep <-! <3000 liRStep.
   rep liRStep; liShow.
   liInst Hevar_x5 i.

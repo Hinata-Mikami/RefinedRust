@@ -1,6 +1,6 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_template_Heap_alloc.
+From refinedrust.examples.gc3.generated Require Import generated_template_Collector_alloc.
 
 Set Default Proof Using "Type".
 
@@ -19,10 +19,10 @@ Proof. induction xs as [|x xs IH]; csimpl; first done. by rewrite list_fmap_prod
 
 #[local] Hint Rewrite @list_fmap_prod_eta_nested : lithium_rewrite.
 
-Lemma Heap_alloc_proof (π : thread_id) :
-  Heap_alloc_lemma π.
+Lemma Collector_alloc_proof (π : thread_id) :
+  Collector_alloc_lemma π.
 Proof.
-  Heap_alloc_prelude.
+  Collector_alloc_prelude.
   1: rep <-! <3000 liRStep.
   rep liRStep; liShow.
   liInst Hevar_x1 ((v, 0) :: h).

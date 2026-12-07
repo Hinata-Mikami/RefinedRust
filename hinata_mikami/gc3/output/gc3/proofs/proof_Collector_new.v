@@ -1,27 +1,25 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Heap_try_remove_root.
+From refinedrust.examples.gc3.generated Require Import generated_template_Collector_new.
 
 Set Default Proof Using "Type".
 
 Section proof.
 Context `{RRGS : !refinedrustGS Σ}.
 
-Lemma Heap_try_remove_root_proof (π : thread_id) :
-  Heap_try_remove_root_lemma π.
+Lemma Collector_new_proof (π : thread_id) :
+  Collector_new_lemma π.
 Proof.
-  Heap_try_remove_root_prelude.
-
+  Collector_new_prelude.
   1: rep <-! <3000 liRStep.
   rep liRStep; liShow.
-  liInst Hevar_x5 i.
-  liInst Hevar_x7 payload.
-  liInst Hevar_x8 payload0.
+  iApply prove_with_subtype_default.
+  iSplitL ""; first by rewrite /owned_nodes3.
   1: rep <-! <3000 liRStep.
-
   all: print_remaining_goal.
   Unshelve. all: sidecond_solver.
   Unshelve. all: sidecond_hammer.
+  Unshelve. all: try constructor.
   Unshelve. all: print_remaining_sidecond.
 Qed.
 End proof.

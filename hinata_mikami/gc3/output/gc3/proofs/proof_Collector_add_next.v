@@ -1,24 +1,24 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Heap_add_next.
+From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Collector_add_next.
 
 Set Default Proof Using "Type".
 
 Section proof.
 Context `{RRGS : !refinedrustGS Σ}.
 
-Lemma Heap_add_next_proof (π : thread_id) :
-  Heap_add_next_lemma π.
+Lemma Collector_add_next_proof (π : thread_id) :
+  Collector_add_next_lemma π.
 Proof.
-  Heap_add_next_prelude.
+  Collector_add_next_prelude.
   repeat lazymatch goal with
   | |- environments.envs_entails _ (typed_stmt _ _ _ _ _ _ _ _) => fail
   | _ => liRStep
   end.
   liShow.
-  iRename select (heap ◁ₗ[_, Owned] _ @ _)%I into "Hheap".
+  iRename select (collector ◁ₗ[_, Owned] _ @ _)%I into "Hcollector".
   apply_update updateable_add_fupd.
-  iMod (ex_plain_t_destruct_owned with "Hheap") as (r) "(Hinv & Hheap)"; first done.
+  iMod (ex_plain_t_destruct_owned with "Hcollector") as (r) "(Hinv & Hcollector)"; first done.
   iDestruct "Hinv" as "(%Hr & _ & _ & _ & _ & Hnodes & _ & _ & _)".
   subst r.
   iModIntro.

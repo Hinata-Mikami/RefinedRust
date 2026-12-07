@@ -1,6 +1,6 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Heap_change_root.
+From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Collector_change_root.
 
 Set Default Proof Using "Type".
 
@@ -24,10 +24,10 @@ Local Ltac checked_count_in_bounds :=
     exfalso; apply Hoverflow; change (MinInt usize ≤ n ≤ MaxInt usize)%Z; lia
   end.
 
-Lemma Heap_change_root_proof (π : thread_id) :
-  Heap_change_root_lemma π.
+Lemma Collector_change_root_proof (π : thread_id) :
+  Collector_change_root_lemma π.
 Proof.
-  Heap_change_root_prelude.
+  Collector_change_root_prelude.
 
   repeat lazymatch goal with
   | |- environments.envs_entails _ (typed_stmt _ _ _ _ _ _ _ _) => fail
@@ -35,9 +35,9 @@ Proof.
   end.
   liShow.
 
-  iRename select (heap ◁ₗ[_, Owned] _ @ _)%I into "Hheap".
+  iRename select (collector ◁ₗ[_, Owned] _ @ _)%I into "Hcollector".
   apply_update updateable_add_fupd.
-  iMod (ex_plain_t_destruct_owned with "Hheap") as (r) "(Hinv & Hheap)"; first done.
+  iMod (ex_plain_t_destruct_owned with "Hcollector") as (r) "(Hinv & Hcollector)"; first done.
   iDestruct "Hinv" as "(%Hr & _ & _ & _ & _ & Hnodes & _ & _ & _)".
   subst r.
   iModIntro.

@@ -1,6 +1,6 @@
 From radium Require Import lang notation.
 From refinedrust Require Import typing shims.
-From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Heap_root_candidate.
+From refinedrust.examples.gc3.generated Require Import generated_code_gc3 generated_specs_gc3 generated_template_Collector_root_candidate.
 
 Set Default Proof Using "Type".
 
@@ -19,10 +19,10 @@ Local Ltac close_root_candidate node ns payload count Hpayload :=
     | iEval (rewrite (list_insert_id _ _ _ Hpayload)) in "Hnodes"; iExact "Hnodes" ]
   | ].
 
-Lemma Heap_root_candidate_proof (π : thread_id) :
-  Heap_root_candidate_lemma π.
+Lemma Collector_root_candidate_proof (π : thread_id) :
+  Collector_root_candidate_lemma π.
 Proof.
-  Heap_root_candidate_prelude.
+  Collector_root_candidate_prelude.
 
   repeat lazymatch goal with
   | |- environments.envs_entails _ (typed_stmt _ _ _ _ _ _ _ _) => fail
